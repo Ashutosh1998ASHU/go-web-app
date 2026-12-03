@@ -1,70 +1,91 @@
-# name: CI
+name: CI
 
-# on:
-#   push:
-#     branches:
-#       - main
-#     paths-ignore:
-#       - 'README.md'
-#       - 'learnings.md'
-#       - 'helm/**'
+on:
+  push:
+    branches:
+      - main
+    paths-ignore:
+      - 'README.md'
+      - 'learnings.md'
+      - 'helm/**'
 
-# jobs:
-#   build:
-#     runs-on: ubuntu-latest
+jobs:
+  build:
+    runs-on: ubuntu-latest
 
-#     steps:
-#     - name: Checkout repository
-#       uses: actions/checkout@v4
+    steps:
+    - name: Checkout repository
+      uses: actions/checkout@v4
     
-#     - name: Set up Go 1.22
-#       uses: actions/setup-go@v2
-#       with:
-#         go-version: 1.22
+    - name: Set up Go 1.22
+      uses: actions/setup-go@v2
+      with:
+        go-version: 1.22
 
-#     - name: Build
-#       run: go build -o go-web-app
+    - name: Build
+      run: go build -o go-web-app
 
-#     - name: Test
-#       run: go test ./...
+    - name: Test
+      run: go test ./...
 
-#   code-quality:
-#     runs-on: ubuntu-latest
+  code-quality:
+    runs-on: ubuntu-latest
 
-#     steps:
-#     - name: Checkout repository
-#       uses: actions/checkout@v4
+    steps:
+    - name: Checkout repository
+      uses: actions/checkout@v4
 
-#     - name: Run golangci-lint
-#       uses: golangci/golangci-lint-action@v6
-#       with:
-#         version: v1.56.2
+    - name: Run golangci-lint
+      uses: golangci/golangci-lint-action@v6
+      with:
+        version: v1.56.2
 
-#   push:
-#     runs-on: ubuntu-latest
-#     needs: build
+  push:
+    runs-on: ubuntu-latest
+    needs: build
 
-#     steps:
-#     - name: Checkout repository
-#       uses: actions/checkout@v4
+    steps:
+    - name: Checkout repository
+      uses: actions/checkout@v4
 
-#     - name: Set up Docker Buildx
-#       uses: docker/setup-buildx-action@v1
+    - name: Set up Docker Buildx
+      uses: docker/setup-buildx-action@v1
 
-#     - name: Log in to Docker Hub
-#       uses: docker/login-action@v3
-#       with:
-#         username: ${{ secrets.DOCKERHUB_USERNAME }}
-#         password: ${{ secrets.DOCKERHUB_TOKEN }}
+    - name: Log in to Docker Hub
+      uses: docker/login-action@v3
+      with:
+        username: ${{ secrets.DOCKERHUB_USERNAME }}
+        password: ${{ secrets.DOCKERHUB_TOKEN }}
 
-#     - name: Build and push action
-#       uses: docker/build-push-action@v6
-#       with:
-#         context: .
-#         file: ./Dockerfile
-#         push: true
-#         tags: ${{ secrets.DOCKERHUB_USERNAME }}/go-web-app:${{ github.run_id }}
-#       run: |
-#         docker build -t ashutoshchauhan99/go-web-app:v1 .
-#         docker push ashutoshchauhan99/go-web-app:v1
+    - name: Build and push action
+      uses: docker/build-push-action@v6
+      with:
+        context: .
+        file: ./Dockerfile
+        push: true
+        tags: ${{ secrets.DOCKERHUB_USERNAME }}/go-web-app:${{ github.run_id }}
+
+  update-newtag-in-helm-chart:
+    runs-on: ubuntu-latest
+    needs: push
+
+    steps:  
+    - name: Checkout repository
+      uses: actions/checkout@v4
+      with:
+        token: ${{ secrets.TOKEN }}
+    
+    - name: Update tag in Helm chart
+      run: |
+        sed -i 's/tag: .*/tag: "${{github.run_id}}"/' helm/go-web-app-chart/values.yaml
+    
+    - name: Commit changes
+      run: | 
+        git config --global user.email "ashutosh9chauhan@gmail.com"
+        git config --global user.name "Ashutosh Chauhan"
+        git add helm/go-web-app-chart/values.yaml
+        git commit -m "Update tag in Helm chart"
+        git push
+
+
 
